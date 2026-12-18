@@ -67,12 +67,15 @@ export function createScene(canvas, { onPick } = {}) {
   controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 5; controls.maxDistance = 65;
   controls.screenSpacePanning = false;
 
-  scene.add(new THREE.HemisphereLight(0xcfe8e4, 0x536164, 1.6));
-  const rim = new THREE.DirectionalLight(0xbdeaff, 0.85);
+  scene.add(new THREE.HemisphereLight(0xf5fbff, 0x968974, .82));
+  const rim = new THREE.DirectionalLight(0xcceaff, 0.53);
   rim.position.set(6, 8, -12);
   scene.add(rim);
-  const sun = new THREE.DirectionalLight(0xfff0d7, 2.1); sun.position.set(-10, 22, 14);
-  sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 15, bottom: -15 });
+  const sun = new THREE.DirectionalLight(0xffe6bd, 2.75); sun.position.set(-13, 17, 9);
+  // Ombres fixes de l'architecture et des machines, recalculées au changement de lot.
+  renderer.shadowMap.autoUpdate=false;
+  sun.shadow.normalBias=.021; sun.shadow.bias=-.00022;
+  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 29, bottom: -29 });
   scene.add(sun);
 
   const M = {
@@ -80,7 +83,7 @@ export function createScene(canvas, { onPick } = {}) {
     crate: mat(0x6b4f2a), mango: mat(COL.mango), pine: mat(COL.pine), water: mat(0x4cc9f0, { extra: { transparent: true, opacity: 0.6 } }),
     motor: mat(0x2a6f97), panel: mat(0x1f3b3b, { extra: { emissive: 0x0a3a30 } }), red: mat(COL.red), white: mat(COL.white),
     glass: mat(0x9fe3ff, { extra: { transparent: true, opacity: 0.18 } }), pallet: mat(0x8a6a3a), film: mat(0xdfe9ea, { extra: { transparent: true, opacity: 0.75 } }),
-    floor: mat(COL.floor, { r: 0.9 }), belt: mat(0x263535), bottle: mat(COL.mango, { extra: { emissive: 0x331a00 } }),
+    floor: mat(COL.floor, { r: .35, m: .14 }), belt: mat(0x263535), bottle: mat(COL.mango, { extra: { emissive: 0x331a00 } }),
     hot: new THREE.MeshBasicMaterial({ color: COL.leaf, transparent: true, opacity: 0.0, depthWrite: false }),
   };
 
@@ -116,6 +119,7 @@ export function createScene(canvas, { onPick } = {}) {
   const markers = new THREE.Group(); scene.add(markers);
 
   function setWip(list) {
+    renderer.shadowMap.needsUpdate=true;
     const ids = Object.keys(POS);
     ids.forEach((id, i) => {
       const w = stations[id].wip;
@@ -199,7 +203,13 @@ export function createScene(canvas, { onPick } = {}) {
   function apply(level) {
     quality = levels[level];
     start = performance.now(); frames = streak = 0;
-    renderer.shadowMap.enabled = sun.castShadow = level === 2;
+    renderer.shadowMap.enabled = sun.castShadow = true;
+    const size = [1024,1536,2048][level];
+    if(sun.shadow.mapSize.x!==size){
+      sun.shadow.map?.dispose(); sun.shadow.map=null;
+      sun.shadow.mapSize.set(size,size);
+    }
+    renderer.shadowMap.needsUpdate=true;
     rim.visible = level > 0;
     scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
     resize();
@@ -252,7 +262,8 @@ export function createScene(canvas, { onPick } = {}) {
       const size=Math.max(.65,mark.position.distanceTo(camera.position)*.043);
       mark.scale.set(size,size,1);
     }
-    const sp = stations.REM.group.userData.spin; if (sp) sp.rotation.y += dt * 1.2 * flowSpeed;
+    const sp = stations.REM.group.userData.spin; if (sp) sp.rotation.y += dt * 0.78 * flowSpeed;
+    stations.REM.group.userData.fill();
     controls.update();
     renderer.render(scene, camera);
   });

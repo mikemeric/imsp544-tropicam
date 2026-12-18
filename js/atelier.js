@@ -24,7 +24,7 @@ function kit(root) {
   function finish(){
     for(const {shape,type,list} of batches.values()){
       const geo=shape==='box'?new T.BoxGeometry():shape==='ball'?new T.SphereGeometry(1,10,7):new T.CylinderGeometry(shape==='neck'?.44:1,shape==='hopper'?.29:1,1,20);
-      const mat=new T.MeshStandardMaterial(type==='metal'?{metalness:.78,roughness:.25}:type==='glass'?{transparent:true,opacity:.24,depthWrite:false,roughness:.12}:{roughness:.52});
+      const mat=new T.MeshStandardMaterial(type==='metal'?{metalness:.86,roughness:.21,envMapIntensity:1.55}:type==='glass'?{transparent:true,opacity:.17,depthWrite:false,roughness:.08,metalness:.55}:{roughness:.41,metalness:.09});
       const mesh=new T.InstancedMesh(geo,mat,list.length);
       list.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
       mesh.receiveShadow=true; mesh.castShadow=type!=='glass';root.add(mesh);
@@ -45,13 +45,18 @@ export function hall(scene){
   // Reflets de verrières générés localement.
   const cv=document.createElement('canvas');cv.width=512;cv.height=256;
   const ctx=cv.getContext('2d');
-  ctx.fillStyle='#84949a';ctx.fillRect(0,0,512,256);
-  ctx.fillStyle='#e2eff5';ctx.fillRect(0,0,512,105);
+  const light=ctx.createLinearGradient(0,0,0,256);
+  for(const [p,c] of [[0,'#444a4d'],[.28,'#9bafbb'],[.43,'#545d60'],[.54,'#24373b'],[.57,'#9b9483'],[1,'#494744']])light.addColorStop(p,c);
+  ctx.fillStyle=light;ctx.fillRect(0,0,512,256);
   for(let i=0;i<16;i++){
-    ctx.fillStyle=i%2?'#ffffff':'#283a42';ctx.fillRect(i*32,65,21,80);
+    ctx.fillStyle=i%4===0?'#ffe9b8':'#e0f6ff';
+    ctx.fillRect(32*i+2,74,25,42);
+    ctx.fillStyle='#fff';ctx.fillRect(32*i,47,24,7);
+    ctx.fillRect(32*i+4,91,2,58);
+    ctx.fillStyle='#21313a';ctx.fillRect(32*i+1,96,26,2);
   }
   const env=new T.CanvasTexture(cv);env.mapping=T.EquirectangularReflectionMapping;env.colorSpace=T.SRGBColorSpace;
-  scene.environment=env;scene.environmentIntensity=.72;
+  scene.environment=env;scene.environmentIntensity=.88;
   const back=new T.Group();scene.add(back);
   const {box,bar,drum,part,finish}=kit(back);
   box(0xe4e3d8,0,3,-10,76,6,.25);
@@ -141,7 +146,7 @@ export function hall(scene){
   return back;
 }
 export function filler(g){
-  const {box,bar,drum,finish}=kit(g);
+  const {box,bar,drum,part,finish}=kit(g);
   for(const x of [-2.05,2.05])for(const z of [-1.4,1.4]){
     drum(steel,x,.18,z,.09,.36);drum(black,x,.045,z,.17,.09);
     box(steel,x,1.97,z,.13,3.25,.13);
@@ -157,6 +162,32 @@ export function filler(g){
     box(black,x*1.95,2.12,1.51,.075,2,.07);
     box(ink,x*.18,2,1.56,.055,.46,.07);
     for(const y of [1.4,2.85])box(black,x*1.91,y,1.55,.18,.12,.07);
+  }
+  // Joints, visserie, collecteurs et alimentation du carrousel
+  for(const d of [-1,1]){
+    box(ink,d*.037,2.14,1.51,.045,1.97,.055);
+    box(steel,d*1.04,3.085,1.55,2.08,.055,.07);
+    box(steel,d*1.04,1.18,1.55,2.08,.055,.07);
+    for(const y of [1.78,2.22])bar(steel,[d*.19,y,1.51],[d*.19,y,1.64],.03);
+    bar(steel,[d*.19,1.78,1.64],[d*.19,2.22,1.64],.037);
+    for(let i=0;i<3;i++){
+      const x=d*(.37+i*.73);
+      box(black,x,.62,1.599,.716,.724,.025);
+      box(ink,x,.62,1.618,.696,.703,.023);
+      box(steel,x,.87,1.647,.21,.036,.05);
+      for(const y of [.35,.9])bar(steel,[x-.28,y,1.624],[x-.28,y,1.661],.021);
+    }
+    for(const y of [1.4,2.85])for(const dy of [-.034,.034])
+      bar(steel,[d*2.02,y+dy,1.58],[d*2.02,y+dy,1.61],.018);
+    for(let i=0;i<2;i++){
+      const z=-.87+i*.57;
+      drum(steel,d*1.9,3.97,z,.072,.63);
+      bar(steel,[d*1.9,4.27,z],[d*1.14,4.27,z],.072);
+      part('ball',steel,d*1.9,4.27,z,.074,.074,.074);
+      part('ball',steel,d*1.14,4.27,z,.074,.074,.074);
+      drum(steel,d*1.14,4.16,z,.072,.24);
+      drum(ink,d*1.9,3.89,z,.108,.056);
+    }
   }
   plate(g,'REM-02     /     DI-SOLUTIONS',0,3.4,1.631,3.9,.45,'#f2f4f3','#103748');
   drum(steel,0,2.1,0,.33,1.85);
@@ -179,9 +210,27 @@ export function filler(g){
     const a=i*Math.PI/8,x=Math.cos(a)*1.06,z=Math.sin(a)*1.06;
     for(const [y,rad,h,c] of [[2.48,.09,.36,steel],[2.29,.115,.07,ink],[2.15,.047,.24,steel],[1.99,.052,.09,white],[1.58,.116,.48,'glass']])r.drum(c,x,y,z,rad,h);
     r.part('neck','glass',x,1.88,z,.116,.12,.116);
-    const h=.08+i*.026;r.drum(gold,x,1.34+h/2,z,.098,h);
+    r.drum(steel,x,1.93,z,.065,.028);
+    r.drum(white,x,1.35,z,.119,.024);
+    r.drum(steel,x,2.54,z,.116,.044);
+    r.drum(0x136781,x,2.38,z,.097,.046);
+    for(let j=0;j<4;j++)r.drum(steel,x,2.08+j*.042,z,.065,.018);
   }
   r.finish();
+  rotor.children.forEach(mesh=>mesh.castShadow=false);
+  const liquid=new T.InstancedMesh(new T.CylinderGeometry(.102,.102,1,16),
+    new T.MeshStandardMaterial({color:0xff9400,roughness:.24,emissive:0x552000}),16);
+  liquid.frustumCulled=false;rotor.add(liquid);
+  const matrix=new T.Matrix4();
+  g.userData.fill=()=>{
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI/8,phase=(Math.PI*3-a+rotor.rotation.y)%(2*Math.PI);
+      const h=.022+.439*T.MathUtils.smoothstep(phase,.32,2.9);
+      matrix.makeScale(1,h,1).setPosition(Math.cos(a)*1.06,1.36+h/2,Math.sin(a)*1.06);
+      liquid.setMatrixAt(i,matrix);
+    }
+    liquid.instanceMatrix.needsUpdate=true;
+  };
 }
 
 
@@ -285,12 +334,12 @@ export function machines(scene,positions){
 }
 export function resin(scene,material){
   const cv=document.createElement('canvas');cv.width=cv.height=1024;
-  const c=cv.getContext('2d');c.scale(.5,.5);c.fillStyle='#b9c3c0';c.fillRect(0,0,2048,2048);
-  c.fillStyle='#a5b1b1';
+  const c=cv.getContext('2d');c.scale(.5,.5);c.fillStyle='#a1aca9';c.fillRect(0,0,2048,2048);
+  c.fillStyle='#899492';
   for(let i=0;i<2048;i+=128){c.fillRect(i,0,1,2048);c.fillRect(0,i,2048,1)}
   c.translate(1024,1024);c.scale(25.6,25.6);
   for(let i=-36;i<36;i+=6){
-    c.fillStyle='rgba(255,230,174,.22)';
+    c.fillStyle='rgba(255,227,170,.34)';
     c.beginPath();c.moveTo(i,-10);c.lineTo(i+4,-10);c.lineTo(i+11,8);c.lineTo(i+7,8);c.fill();
   }
   function shade(x,z,w,h){
@@ -302,6 +351,14 @@ export function resin(scene,material){
   for(let x=-21;x<=19;x+=8){shade(x,-2,4.5,2.95);shade(x,-2,3,1.7);if(x<19)shade(x+4,.25,1.9,1.28)}
   for(const x of [-21,20])shade(x,11,6,4);
   for(let x=-22;x<=20;x+=2)shade(x,2.6,2.3,.86);
+  const pixels=c.getImageData(0,0,1024,1024);
+  let seed=73;
+  for(let i=0;i<pixels.data.length;i+=4){
+    seed=Math.imul(seed,1664525)+1013904223|0;
+    const noise=seed/2147483648*7;
+    for(let j=0;j<3;j++)pixels.data[i+j]+=noise;
+  }
+  c.putImageData(pixels,0,0);
   material.color.set(0xffffff);material.map=new T.CanvasTexture(cv);material.map.colorSpace=T.SRGBColorSpace;
 }
 
