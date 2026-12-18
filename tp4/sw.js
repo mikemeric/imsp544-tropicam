@@ -1,5 +1,7 @@
-// Service worker : met tout le simulateur en cache pour un usage hors ligne.
-const CACHE = 'tp4-imsp544-2.0.3-9b11b350';
+// Cache isolé pour chaque point d'entrée de l'application.
+const PREFIX = 'tp4-imsp544-';
+const VERSION = '2.0.4-001e0653';
+const CACHE = PREFIX + VERSION;
 const FILES = [
  "./",
  "./css/app.css",
@@ -24,12 +26,52 @@ const FILES = [
  "./vendor/OrbitControls.js",
  "./vendor/three.module.min.js"
 ];
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); });
-self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('tp4-imsp544-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
-self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
-  e.respondWith(caches.open(CACHE).then(c => c.match(e.request, { ignoreSearch: true })).then((r) => r || fetch(e.request).then((resp) => {
-    if (resp.ok && new URL(e.request.url).origin === location.origin) { const cp = resp.clone(); caches.open(CACHE).then((c) => c.put(e.request, cp)); }
-    return resp;
-  }).catch(() => e.request.mode === 'navigate' ? caches.match('./index.html', { cacheName: CACHE }) : Response.error())));
+const scope = self.registration.scope;
+const here = url => url.startsWith(scope) && !url.startsWith(scope + 'tp4/');
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll(FILES.map(file => new Request(new URL(file, scope), {cache:'reload'})));
+    // La prochaine navigation utilisera le nouveau cache, même avec plusieurs onglets.
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    await self.clients.claim();
+    for (const client of await self.clients.matchAll({type:'window'})) {
+      if (here(client.url)) client.postMessage({type:'VERSION', version:VERSION});
+    }
+    const names = await caches.keys();
+    await Promise.all(names.filter(n => n.startsWith(PREFIX) && n !== CACHE).map(n => caches.delete(n)));
+  })());
+});
+
+self.addEventListener('message', event => {
+  if (event.data === 'VERSION' && event.source && here(event.source.url)) {
+    event.source.postMessage({type:'VERSION', version:VERSION});
+  }
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET' || !here(request.url)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const hit = await cache.match(request,{ignoreSearch:true});
+    if (hit) return hit;
+    // Netlify peut enlever l'extension .html de l'URL.
+    const path = new URL(request.url).pathname;
+    if (request.mode === 'navigate' && /\/(enseignant|index)$/.test(path)) {
+      const page = await cache.match(path+'.html');
+      if (page) return page;
+    }
+    try { return await fetch(request); }
+    catch {
+      if (request.mode === 'navigate') return await cache.match('./index.html') || Response.error();
+      return Response.error();
+    }
+  })());
 });

@@ -618,7 +618,7 @@ function help() {
     h('li', {}, 'Touchez un poste pour ouvrir ses instruments (onglet Poste). Touchez les piles de caisses pour compter les en-cours.'),
     h('li', {}, 'Chaque question numérique a 3 essais (100 %, 85 %, 70 % des points). Après 3 échecs, la valeur de reprise s\'affiche pour continuer la mission.'),
     h('li', {}, 'La virgule et le point sont acceptés. Indiquez les taux entre 0 et 1 (0,78), sauf quand l\'unité est %.'),
-    h('li', {}, 'Si la 3D est lente : Menu > Graphismes : Économie.'),
+    h('li', {}, 'Si la 3D est lente : Menu > Graphismes > bas.'),
     h('li', {}, 'Exportez le dossier (.json) à la fin de chaque séance.')), h('button', { class: 'btn', onclick: closeModal }, 'Compris'));
 }
 $('#menu-btn').addEventListener('click', menu);
@@ -629,5 +629,32 @@ window.addEventListener('resize', () => renderTop());
 
 // ---------------- Démarrage ----------------
 if (S && S.v && C) { syncScene(); render(); } else { S = null; welcome(); }
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  const sw = navigator.serviceWorker;
+  let notice;
+  sw.addEventListener('message', event => {
+    const {type, version} = event.data || {};
+    if (type !== 'VERSION' || typeof version !== 'string' || notice || version.split('-')[0] === VERSION) return;
+    notice = h('div', { class:'update-notice', role:'status' },
+      h('span', {}, 'Nouvelle version disponible'),
+      h('button', {class:'btn small', onclick:() => {
+        if (confirm('Les saisies non validées seront perdues. Si vous avez commencé, exportez votre dossier avant la mise à jour. Recharger maintenant ?')) location.reload();
+      }}, 'Actualiser'),
+      h('button', {class:'btn small sec', onclick:() => notice.remove()}, 'Plus tard'));
+    document.body.append(notice);
+  });
+  sw.register('sw.js', {updateViaCache:'none'}).then(reg => {
+    const ask = () => reg.active?.postMessage('VERSION');
+    ask();
+    let last = Date.now();
+    const check = () => {
+      if (document.hidden || !navigator.onLine || Date.now()-last < 60000) return;
+      last = Date.now();
+      reg.update().then(ask).catch(() => {});
+    };
+    document.addEventListener('visibilitychange',check);
+    window.addEventListener('online',check);
+    setInterval(check, 15*60*1000);
+  }).catch(() => {});
+}
 window.__imsp544 = { scene, get S() { return S; }, get C() { return C; }, pick: onPick, go: goSeance, render: () => render() };
