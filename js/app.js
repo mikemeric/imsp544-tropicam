@@ -573,10 +573,14 @@ function openReport() {
 
 // ---------------- Accueil et menu ----------------
 function welcome() {
-  const membres = [0, 1, 2].map(() => ({ nom: h('input', { placeholder: 'Nom et prénom' }), mat: h('input', { placeholder: 'Matricule', autocapitalize: 'characters' }) }));
+  const membres = [0, 1, 2, 3].map(() => ({ nom: h('input', { placeholder: 'Nom et prénom' }), mat: h('input', { placeholder: 'Matricule', autocapitalize: 'characters' }) }));
   const grp = h('select', {}, ['G1', 'G2', 'G3'].map((g) => h('option', { value: g }, g)));
   const eq = h('input', { inputmode: 'numeric', placeholder: 'ex. 4' });
   const go = () => {
+    if (membres.some(m => Boolean(m.nom.value.trim()) !== Boolean(m.mat.value.trim()))) {
+      toast('Complétez le nom et le matricule de chaque membre ou laissez la ligne vide.');
+      return;
+    }
     const ms = membres.map((m) => ({ nom: m.nom.value.trim(), mat: m.mat.value.trim().toUpperCase() })).filter((m) => m.nom && m.mat);
     if (ms.length < 1 || !eq.value.trim()) { toast('Indiquez le numéro d\'équipe et au moins un membre avec son matricule.'); return; }
     const seedStr = ms.map((m) => m.mat).sort().join('|');
@@ -587,7 +591,7 @@ function welcome() {
     h('h2', {}, 'Mission « Usine du futur »'),
     h('p', {}, "TROPICAM SA, Douala-Bassa. La ligne de conditionnement n° 2 plafonne alors que la demande progresse de 9 % par an. Votre équipe d'ingénieurs juniors a 6 séances pour diagnostiquer, concevoir, chiffrer et convaincre le CODIR."),
     h('div', { class: 'grid2' }, h('label', {}, 'Groupe', grp), h('label', {}, "N° d'équipe", eq)),
-    h('h4', {}, 'Membres de l\'équipe (2 ou 3)'),
+    h('h4', {}, 'Membres de l\'équipe (jusqu’à 4)'),
     membres.map((m) => h('div', { class: 'member' }, m.nom, m.mat)),
     h('p', { class: 'muted' }, "Les données de l'usine dépendent de vos matricules : chaque équipe a son propre cas. Tout reste sur cet appareil, sans connexion."),
     h('div', { class: 'row' }, h('button', { class: 'btn', onclick: go }, 'Commencer la mission'), h('button', { class: 'btn sec', onclick: importJson }, 'Reprendre un dossier (.json)'),
