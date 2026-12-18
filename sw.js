@@ -1,5 +1,5 @@
 // Service worker : met tout le simulateur en cache pour un usage hors ligne.
-const CACHE = 'imsp544-1.1.0-329f3cab';
+const CACHE = 'imsp544-2.0.0-9708e33c';
 const FILES = [
  "./",
  "./css/app.css",
@@ -14,6 +14,7 @@ const FILES = [
  "./icons/icon.svg",
  "./index.html",
  "./js/app.js",
+ "./js/atelier.js",
  "./js/data.js",
  "./js/items.js",
  "./js/report.js",

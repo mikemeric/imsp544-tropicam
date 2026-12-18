@@ -3,7 +3,7 @@
 // Toutes les valeurs attendues sont calculées ici, à partir de la graine de l'équipe :
 // l'espace enseignant recalcule donc les notes à partir du seul dossier exporté.
 
-export const VERSION = '1.1.0';
+export const VERSION = '2.0.0';
 
 // ---------- Générateur pseudo-aléatoire déterministe ----------
 export function hashStr(s) {
