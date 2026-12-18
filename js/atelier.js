@@ -80,8 +80,11 @@ export function hall(scene){
   }
   for(const y of [6,8.9,10])box(mint,0,y,-9.65,76,.18,.25);
   for(let i=0;i<24;i++)bar(mint,[-36+i*3,9,-9.4],[-33+i*3,10,-9.4],.13,true);
+  const lightPanel=new T.MeshBasicMaterial({color:0xfff9dd,toneMapped:false});
+  const lightGeo=new T.BoxGeometry(3.66,.08,.28);
   for(let x=-27;x<=27;x+=6){
-    box(black,x,7.7,-6.7,3.8,.12,.32);box(white,x,7.61,-6.7,3.7,.09,.3);
+    const lens=new T.Mesh(lightGeo,lightPanel);lens.position.set(x,7.595,-6.7);back.add(lens);
+    box(black,x,7.7,-6.7,3.8,.12,.32);
     for(const dx of [-1,1])bar(black,[x+dx,7.75,-6.7],[x+dx,9.3,-6.7],.025);
   }
   plate(back,'TROPICAM    /    LIGNE 02',-1,4.7,-8.94,12,1.58,'#103e39','#ffffff');
@@ -134,7 +137,10 @@ export function hall(scene){
     }
   }
   for(const z of [2.26,2.94]){
-    floor.bar(steel,[-22,1,z],[21,1,z],.035);
+    if(z<2.6){
+      for(const [start,end] of [[-22,-21.38],[-20.62,-13.38],[-12.62,-5.38],[-4.62,10.62],[11.38,21]])
+        floor.bar(steel,[start,1,z],[end,1,z],.035);
+    }else floor.bar(steel,[-22,1,z],[21,1,z],.035);
     floor.box(steel,-.5,.71,z,43,.18,.06);
     for(let x=-22;x<=20;x+=2){
       floor.box(ink,x,.81,z,.09,.46,.08);
@@ -142,6 +148,19 @@ export function hall(scene){
       floor.drum(black,x,.05,z,.11,.08);
     }
   }
+  // Portique de pose des étiquettes et capteur de passage
+  for(const z of [2.06,3.14]){
+    floor.box(steel,19,1.08,z,.095,2.1,.095);
+    floor.box(black,19,.085,z,.25,.17,.25);
+    floor.box(ink,19,1.22,z,.23,.55,.18);
+    floor.drum(steel,19,1.22,z<2.6?2.36:2.84,.092,.52);
+    floor.drum(black,19,1.22,z<2.6?2.36:2.84,.097,.34);
+    floor.box(0x169b85,18.42,1.09,z,.17,.14,.23);
+    floor.box(steel,18.68,1.01,z,.64,.06,.12);
+  }
+  floor.box(ink,19,2.09,2.6,.47,.23,1.28);
+  floor.box(steel,19,1.89,2.6,.17,.21,.43);
+  floor.box(gold,19,2.02,3.25,.48,.055,.025);
   floor.finish();
   return back;
 }
@@ -188,6 +207,14 @@ export function filler(g){
       drum(steel,d*1.14,4.16,z,.072,.24);
       drum(ink,d*1.9,3.89,z,.108,.056);
     }
+  }
+  box(black,0,.98,1.67,.76,.62,.06);
+  box(steel,0,1.36,1.72,.84,.075,.36);
+  for(const d of [-1,1])box(steel,d*.39,1.07,1.72,.055,.61,.32);
+  // Liserés des vitrages et ancrages de porte
+  for(const x of [-2.13,2.13]){
+    box(ink,x,2.12,1.47,.07,2,.07);
+    for(const y of [1.53,2.67])bar(steel,[x,y,1.5],[x,y,1.58],.038);
   }
   plate(g,'REM-02     /     DI-SOLUTIONS',0,3.4,1.631,3.9,.45,'#f2f4f3','#103748');
   drum(steel,0,2.1,0,.33,1.85);
@@ -297,6 +324,14 @@ export function machines(scene,positions){
       for(const d of [-1,1])bar(0x76daff,[x,2.38,z],[x+d*.16,1.32,z],.013);
     }
   }
+  for(const x of [-15.15,-10.9]){
+    for(const z of [-3,-1])box(steel,x,1.94,z,.052,1.36,.052);
+    box('glass',x,1.94,-2,.068,1.24,2.03);
+  }
+  for(const z of [-3.04,-.96]){
+    box('glass',-13,1.94,z,4.21,1.24,.03);
+    for(const y of [1.32,2.56])shaft(steel,-13,y,z,4.31,.044);
+  }
   motor(-14.65,.85,-.54);
   // Presse horizontale
   frame(-5,5.34,1.88,.8);motor(-7,1.23,-2);
@@ -313,6 +348,20 @@ export function machines(scene,positions){
   for(let i=0;i<22;i++)box(i%2?steel:ink,.74+i*.098,1.54,-2,.076,1.85,1.34);
   for(const x of [.65,2.9])box(0x1465a3,x,1.55,-2,.17,2.35,1.63);
   for(const y of [.7,2.35])shaft(steel,1.78,y,-1.25,2.82,.061);
+  // Brides, piquages, cadran et vanne du circuit thermique
+  for(const y of [.72,2.29]){
+    bar(steel,[.65,y,-2],[.65,y,-.68],.105);
+    bar(ink,[.65,y,-1.2],[.65,y,-1.1],.186);
+    bar(steel,[.65,y,-.68],[1.37,y,-.68],.105);
+    part('ball',steel,.65,y,-.68,.105,.105,.105);
+  }
+  drum(steel,1.37,1.5,-.68,.105,1.6);
+  drum(ink,1.37,1.29,-.68,.16,.12);
+  bar(steel,[1.37,1.29,-.68],[1.37,1.29,-.36],.05);
+  bar(0xc43721,[1.37,1.29,-.43],[1.37,1.29,-.38],.23);
+  bar(steel,[1.37,1.94,-.68],[1.37,1.94,-.39],.214);
+  bar(white,[1.37,1.94,-.39],[1.37,1.94,-.37],.18);
+  bar(black,[1.37,1.94,-.36],[1.48,2.02,-.36],.013);
   drum(steel,4.32,2.03,-2,.93,3.11);
   part('ball',steel,4.32,3.57,-2,.93,.27,.93);
   for(const y of [.62,3.45])drum(ink,4.32,y,-2,.945,.054);
@@ -326,8 +375,20 @@ export function machines(scene,positions){
     drum(ink,x,1.95,-2,.14,.22);drum(gold,x,1.54,-2,.63,.24);
   }
   for(const x of [18.12,18.48,19.5,19.86])drum(steel,x,1.57,-1.38,.128,1.11);
+  const film=sleeve();
+  film.map.wrapS=T.RepeatWrapping;film.map.repeat.x=2;
+  const web=new T.Mesh(new T.PlaneGeometry(1.76,.49),film);
+  web.position.set(19,1.55,-1.208);scene.add(web);
   box(white,19,1.55,-1.24,1.76,.49,.025);
-  for(let i=0;i<5;i++)box(mint,18.3+i*.35,1.55,-1.21,.26,.4,.025);
+  for(const x of [17.36,20.44]){
+    for(const y of [1.13,1.86])drum(steel,x,y,-2,.656,.033);
+    for(let i=0;i<4;i++)drum(black,x,1.4+i*.08,-2,.637,.005);
+  }
+  for(const x of [18.75,19.25]){
+    bar(steel,[x,1.89,-1.11],[x,1.89,2.44],.043);
+    bar(steel,[x,2.07,-1.11],[x,2.07,2.44],.043);
+  }
+  box(white,19,1.971,.66,.48,.024,3.54);
   box(ink,19,2.07,-2,.9,2.16,.85);
   plate(scene,'ETI-02',19,2.68,-1.55,.79,.28,'#103748','#ffffff');
   k.finish();
@@ -349,13 +410,17 @@ export function resin(scene,material){
     c.fillStyle=grad;c.fillRect(-1,-1,2,2);c.restore();
   }
   for(let x=-21;x<=19;x+=8){shade(x,-2,4.5,2.95);shade(x,-2,3,1.7);if(x<19)shade(x+4,.25,1.9,1.28)}
+  for(let x=-25;x<24;x+=6){
+    shade(x,-5.95,.58,.47);
+    shade(x,-9.5,2.45,1.41);
+  }
   for(const x of [-21,20])shade(x,11,6,4);
   for(let x=-22;x<=20;x+=2)shade(x,2.6,2.3,.86);
   const pixels=c.getImageData(0,0,1024,1024);
   let seed=73;
   for(let i=0;i<pixels.data.length;i+=4){
     seed=Math.imul(seed,1664525)+1013904223|0;
-    const noise=seed/2147483648*7;
+    const noise=seed/2147483648*4;
     for(let j=0;j<3;j++)pixels.data[i+j]+=noise;
   }
   c.putImageData(pixels,0,0);
@@ -431,3 +496,33 @@ function logistics(k,root){
   }
 }
 
+
+// Habillage visible après la tête d'étiquetage.
+export function carton(color){
+  const cv=document.createElement('canvas');cv.width=256;cv.height=192;
+  const c=cv.getContext('2d');
+  c.fillStyle=color;c.fillRect(0,0,256,192);
+  c.strokeStyle='#724523';c.lineWidth=7;c.strokeRect(0,0,256,192);
+  c.fillStyle='rgba(255,235,174,.48)';c.fillRect(101,0,54,192);
+  c.fillStyle='#fffae5';c.fillRect(17,45,144,93);
+  c.fillStyle='#103748';c.font='bold 22px Arial';c.fillText('TROPICAM',28,73);
+  for(let i=0;i<31;i++)c.fillRect(28+i*3.8,88,1+i%3,32);
+  c.font='bold 40px Arial';c.fillText('↑↑',193,67);
+  const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
+  return new T.MeshStandardMaterial({map,roughness:.82});
+}
+export function sleeve(){
+  const cv=document.createElement('canvas');cv.width=512;cv.height=128;
+  const c=cv.getContext('2d');
+  c.fillStyle='#fffbdd';c.fillRect(0,0,512,128);
+  c.fillStyle='#0a5847';c.fillRect(0,0,512,39);c.fillRect(0,119,512,9);
+  c.fillStyle='#fff';c.font='bold 30px Arial';c.textAlign='center';
+  for(const x of [128,384])c.fillText('TROPICAM',x,31);
+  for(const x of [128,384]){
+    c.fillStyle='#f68c0c';c.beginPath();c.ellipse(x-39,80,30,35,.6,0,Math.PI*2);c.fill();
+    c.fillStyle='#19683b';c.beginPath();c.ellipse(x-18,53,21,7,.38,0,Math.PI*2);c.fill();
+    c.font='bold 18px Arial';c.fillText('MANGUE',x+38,87);
+  }
+  const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
+  return new T.MeshStandardMaterial({map,roughness:.36});
+}

@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 
-import {hall, filler, machines, resin} from './atelier.js';
+import {hall, filler, machines, resin, sleeve, carton} from './atelier.js';
 const COL = {
   floor: 0x8c999d, wall: 0x223636, steel: 0x9fb3b8, inox: 0xc9d6d9, dark: 0x2c3e40,
   mango: 0xff9f1c, pine: 0xffd23f, leaf: 0x3bb273, red: 0xe63946, cyan: 0x4cc9f0, white: 0xf1f5f2,
@@ -80,10 +80,10 @@ export function createScene(canvas, { onPick } = {}) {
 
   const M = {
     dark: mat(COL.dark), steel: mat(COL.steel, { m: 0.6, r: 0.4 }), inox: mat(COL.inox, { m: 0.7, r: 0.3 }),
-    crate: mat(0x6b4f2a), mango: mat(COL.mango), pine: mat(COL.pine), water: mat(0x4cc9f0, { extra: { transparent: true, opacity: 0.6 } }),
+    crate: carton('#bd8750'), mango: mat(COL.mango), pine: carton('#eab448'), water: mat(0x4cc9f0, { extra: { transparent: true, opacity: 0.6 } }),
     motor: mat(0x2a6f97), panel: mat(0x1f3b3b, { extra: { emissive: 0x0a3a30 } }), red: mat(COL.red), white: mat(COL.white),
     glass: mat(0x9fe3ff, { extra: { transparent: true, opacity: 0.18 } }), pallet: mat(0x8a6a3a), film: mat(0xdfe9ea, { extra: { transparent: true, opacity: 0.75 } }),
-    floor: mat(COL.floor, { r: .35, m: .14 }), belt: mat(0x263535), bottle: mat(COL.mango, { extra: { emissive: 0x331a00 } }),
+    floor: mat(COL.floor, { r: .35, m: .14 }), belt: mat(0x263535), bottle: mat(0xff8000, { r:.27, m:.02, extra: { emissive: 0x4c1700 } }),
     hot: new THREE.MeshBasicMaterial({ color: COL.leaf, transparent: true, opacity: 0.0, depthWrite: false }),
   };
 
@@ -106,12 +106,18 @@ export function createScene(canvas, { onPick } = {}) {
   }
 
   // flux de bouteilles/caisses sur le convoyeur
-  const profile = [[.01,0],[.115,0],[.128,.035],[.128,.36],[.12,.41],[.054,.49],[.054,.56],[0,.56]];
-  const bottles = new THREE.InstancedMesh(new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(...p)),12),M.bottle,24);
-  const caps = new THREE.InstancedMesh(new THREE.CylinderGeometry(.062,.062,.07,12),M.white,24);
-  const fruit = new THREE.InstancedMesh(new THREE.SphereGeometry(.15,10,7),M.mango,24);
-  const move = new THREE.Matrix4();
-  for(const mesh of [bottles,caps,fruit]){mesh.frustumCulled=false;scene.add(mesh);}
+  const profile = [[.01,0],[.105,0],[.128,.028],[.128,.065],[.119,.08],[.128,.094],
+    [.128,.308],[.119,.319],[.127,.334],[.127,.36],[.12,.39],[.103,.424],[.061,.462],[.054,.49],[.054,.54],[0,.54]];
+  const pet=new THREE.MeshStandardMaterial({color:0xe5faff,transparent:true,opacity:.22,roughness:.08,metalness:.53,depthWrite:false});
+  const shell=new THREE.InstancedMesh(new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(...p)),16),pet,30);
+  const bottles=new THREE.InstancedMesh(new THREE.LatheGeometry(profile.slice(0,13).map(([x,y])=>new THREE.Vector2(x*.94,y*.975)),16),M.bottle,30);
+  const caps=new THREE.InstancedMesh(new THREE.CylinderGeometry(.062,.062,.07,16),M.white,30);
+  const labels=new THREE.InstancedMesh(new THREE.CylinderGeometry(.13,.13,.21,20,1,true,Math.PI/2),sleeve(),30);
+  const fruit=new THREE.InstancedMesh(new THREE.SphereGeometry(.15,10,7),new THREE.MeshStandardMaterial({roughness:.46}),24);
+  for(let i=0;i<24;i++)fruit.setColorAt(i,new THREE.Color([0xffdb72,0xf5bd37,0xf77932][i%3]));
+  const move=new THREE.Matrix4(),flow=[bottles,caps,labels,shell,fruit];
+  for(const mesh of flow){mesh.frustumCulled=false;scene.add(mesh);}
+  const fruitScale=new THREE.Vector3(1.27,1,.87);
   let travel=0;
   let flowSpeed = 1.0; // relatif
 
@@ -119,12 +125,12 @@ export function createScene(canvas, { onPick } = {}) {
   const markers = new THREE.Group(); scene.add(markers);
 
   function setWip(list) {
-    renderer.shadowMap.needsUpdate=true;
     const ids = Object.keys(POS);
     ids.forEach((id, i) => {
       const w = stations[id].wip;
       const n = list[i];
       if (w.userData.count === n) return;
+      renderer.shadowMap.needsUpdate=true;
       w.userData.count = n;
       for (const child of [...w.children]) {
         w.remove(child);
@@ -170,7 +176,7 @@ export function createScene(canvas, { onPick } = {}) {
   function focus(id) {
     const x = id && POS[id] !== undefined ? POS[id] : 0;
     const far = Math.max(.96, Math.min(1.65, 1.68/camera.aspect));
-    const to = id ? { p: new THREE.Vector3(x - 2.3, 4.85, 8.15), t: new THREE.Vector3(x, 2.1, -1.5) } : { p: new THREE.Vector3(-1, 21 * far, 28 * far), t: new THREE.Vector3(-1, 1, 0) };
+    const to = id ? { p: new THREE.Vector3(x - 2.75, 4.32, 7.72), t: new THREE.Vector3(x, 2.1, -1.5) } : { p: new THREE.Vector3(-1, 21 * far, 28 * far), t: new THREE.Vector3(-1, 1, 0) };
     tween = { from: { p: camera.position.clone(), t: controls.target.clone() }, to, k: 0 };
   }
 
@@ -244,14 +250,22 @@ export function createScene(canvas, { onPick } = {}) {
       camera.position.lerpVectors(tween.from.p, tween.to.p, e); controls.target.lerpVectors(tween.from.t, tween.to.t, e);
       if (tween.k >= 1) tween = null;
     }
-    travel=(travel+dt*1.6*flowSpeed)%170;
-    for(let i=0;i<24;i++){
-      const x=11+(travel+i*10/24)%10;
-      bottles.setMatrixAt(i,move.makeTranslation(x,.815,2.6));
-      caps.setMatrixAt(i,move.makeTranslation(x,1.37,2.6));
-      fruit.setMatrixAt(i,move.makeTranslation(-22+(travel+i*17/24)%17,.96,2.6+(i%2?.1:-.1)));
+    travel=(travel+dt*1.6*flowSpeed)%221;
+    labels.count=0;
+    for(let i=0;i<30;i++){
+      const path=(travel+i*13/30)%13;
+      const x=11+Math.max(0,path-3),z=Math.min(2.6,path-.4);
+      move.makeTranslation(x,.816,z);
+      bottles.setMatrixAt(i,move);shell.setMatrixAt(i,move);
+      caps.setMatrixAt(i,move.makeTranslation(x,1.346,z));
+      if(x>=19)labels.setMatrixAt(labels.count++,move.makeTranslation(x,1.018,z));
     }
-    for(const mesh of [bottles,caps,fruit])mesh.instanceMatrix.needsUpdate=true;
+    for(let i=0;i<24;i++){
+      move.makeRotationY(i*1.8+travel*.25).scale(fruitScale);
+      move.setPosition(-22+(travel+i*17/24)%17,.96,2.6+(i%2?.1:-.1));
+      fruit.setMatrixAt(i,move);
+    }
+    for(const mesh of flow)mesh.instanceMatrix.needsUpdate=true;
     back.visible=camera.position.z>-5;
     for(const {label} of Object.values(stations)){
       const dist=label.position.distanceTo(camera.position);
