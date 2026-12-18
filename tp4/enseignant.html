@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1818">
+<title>Espace enseignant · IMSP 544 TROPICAM</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css">
+<style>
+  body { overflow: auto; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  #drop { border: 2px dashed var(--line); padding: 26px; text-align: center; margin: 12px 0; }
+  #drop.over { border-color: var(--mango); }
+  table.t td, table.t th { white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="row" style="justify-content:space-between">
+    <div><h2>Espace enseignant · IMSP 544</h2><small>Usine du futur TROPICAM · recalcul des notes à partir des dossiers d'équipe</small></div>
+    <a class="btn sec" href="index.html" style="text-decoration:none">← Simulateur</a>
+  </header>
+  <div id="lock" class="card">
+    <p>Saisissez le code enseignant (fourni dans le guide de l'enseignant).</p>
+    <div class="row"><input id="pw" type="password" style="max-width:260px" autocomplete="off"><button id="pwgo" class="btn">Entrer</button></div>
+    <p class="muted">Les notes ne sont jamais lues dans le fichier de l'étudiant : elles sont recalculées ici à partir de ses réponses et de ses matricules. Un fichier retouché à la main ne peut donc pas changer la note, seulement des réponses.</p>
+  </div>
+  <div id="space" class="hidden">
+    <div id="drop">Déposez ici les fichiers .json des équipes (plusieurs à la fois), ou <button id="pick" class="btn small">choisissez-les</button></div>
+    <div class="row"><button id="csv" class="btn">Exporter le tableau CSV</button><button id="clear" class="btn sec">Vider la liste</button><span id="count" class="muted"></span></div>
+    <div class="scroll"><table class="t" id="tab"></table></div>
+    <div id="detail"></div>
+    <div class="card warn"><b>Rappel :</b> la note automatique est indicative. Proposition du guide : 60 % au plus pour la note automatique, 40 % pour le livrable papier et l'échange oral de 2 à 3 minutes. Comparez les dossiers entre équipes (réponses écrites identiques, journaux d'activité très courts).</div>
+  </div>
+</div>
+<script type="module" src="js/teacher.js"></script>
+</body>
+</html>
