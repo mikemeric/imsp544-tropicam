@@ -27,7 +27,7 @@ function blank(team, seedStr) {
   return { v: VERSION, team, seedStr, seance: 1, ans: {}, choices: {}, locks: {}, flags: {}, measured: { chrono: {}, gmao: {}, pince: {}, plaque: {}, wip: {}, misc: {} }, leaks: [], log: [], created: new Date().toISOString() };
 }
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
-function save() { if (S) { S.saved = new Date().toISOString(); localStorage.setItem(KEY, JSON.stringify(S)); } }
+function save() { if (S) { S.saved = new Date().toISOString(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { toast('Échec de sauvegarde locale. Exportez votre dossier JSON.'); } } }
 function log(type, data) { S.log.push({ t: Date.now(), s: S.seance, type, data }); if (S.log.length > 2000) S.log.shift(); }
 function refreshItems() { ITEMS = C ? buildItems(C, S) : []; }
 const item = (id) => ITEMS.find((i) => i.id === id);
@@ -551,9 +551,15 @@ function importJson() {
   inp.onchange = async () => {
     try {
       const d = JSON.parse(await inp.files[0].text());
-      if (d.app !== 'IMSP544-TROPICAM' || !d.state) throw new Error('format');
+      if (d.app !== 'IMSP544-TROPICAM' || !Array.isArray(d.state?.team?.membres) || !d.state.team.membres.length ||
+          typeof d.state.seedStr !== 'string' || ![1,2,3,4,5,6].includes(d.state.seance) ||
+          !Array.isArray(d.state.log) || !Array.isArray(d.state.leaks) ||
+          !['ans','choices','flags','locks','measured'].every(k => d.state[k] && typeof d.state[k] === 'object' && !Array.isArray(d.state[k])) ||
+          !Object.keys(blank().measured).every(k => d.state.measured[k])) throw new Error('format');
       if (S && !confirm(`Remplacer le dossier de « ${S.team.groupe} · Équipe ${S.team.equipe} » sur cet appareil par celui de « ${d.state.team.groupe} · Équipe ${d.state.team.equipe} » ?`)) return;
-      S = d.state; C = makeCase(S.seedStr); log('import'); save(); closeModal(); syncScene(); render(); toast('Dossier importé.');
+      const candidate = makeCase(d.state.seedStr);
+      buildItems(candidate, d.state);
+      S = d.state; C = candidate; log('import'); save(); closeModal(); syncScene(); render(); toast('Dossier importé.');
     } catch { toast("Ce fichier n'est pas un dossier IMSP 544 valide."); }
   };
   inp.click();
@@ -591,7 +597,9 @@ function welcome() {
 function menu() {
   modal(h('h2', {}, 'Menu'),
     h('div', { class: 'opts' },
-      h('button', { class: 'btn sec', onclick: () => { scene.setQuality(scene.quality === 'eco' ? 'normal' : 'eco'); closeModal(); toast(`Graphismes : ${scene.quality === 'eco' ? 'Économie' : 'Normal'}`); } }, `Graphismes : ${scene.quality === 'eco' ? 'Économie' : 'Normal'} (changer)`),
+      h('h3', {}, `Graphismes · ${scene.quality} · ${Math.round(scene.fps) || '…'} i/s`),
+      h('div', { class: 'row' }, ['auto','bas','moyen','haut'].map(q =>
+        h('button', { class: 'btn' + (scene.mode === q ? '' : ' sec'), onclick: () => { scene.setQuality(q); closeModal(); toast('Graphismes · ' + q); } }, q))),
       h('button', { class: 'btn sec', onclick: () => { closeModal(); help(); } }, 'Aide et commandes'),
       h('button', { class: 'btn sec', onclick: () => { closeModal(); exportJson(); } }, 'Exporter le dossier d\'équipe'),
       h('button', { class: 'btn sec', onclick: () => { closeModal(); importJson(); } }, 'Importer un dossier'),
@@ -618,4 +626,4 @@ window.addEventListener('resize', () => renderTop());
 // ---------------- Démarrage ----------------
 if (S && S.v && C) { syncScene(); render(); } else { S = null; welcome(); }
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__imsp544 = { get S() { return S; }, get C() { return C; }, pick: onPick, go: goSeance, render: () => render() };
+window.__imsp544 = { scene, get S() { return S; }, get C() { return C; }, pick: onPick, go: goSeance, render: () => render() };

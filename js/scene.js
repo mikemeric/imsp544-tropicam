@@ -9,7 +9,7 @@ const COL = {
 // positions des postes le long de la ligne (x)
 export const POS = { REC: -21, LAV: -13, EXT: -5, PAS: 3, REM: 11, ETI: 19 };
 
-function mat(c, o = {}) { return new THREE.MeshStandardMaterial({ color: c, roughness: o.r ?? 0.6, metalness: o.m ?? 0.2, ...o.extra }); }
+function mat(c, o = {}) { return new THREE.MeshStandardMaterial({ color: c, roughness: o.r ?? (o.m > 0.4 ? 0.32 : 0.64), metalness: o.m ?? 0.2, ...o.extra }); }
 
 function labelSprite(text, sub, color = '#ffd23f', cw = 512) {
   const cv = document.createElement('canvas'); cv.width = cw; cv.height = 160;
@@ -20,7 +20,7 @@ function labelSprite(text, sub, color = '#ffd23f', cw = 512) {
   g.fillStyle = '#f1f5f2'; g.font = '700 54px "Barlow Condensed", sans-serif'; g.fillText(text, 30, 64);
   if (sub) { g.fillStyle = '#9fc5c0'; g.font = '500 36px "JetBrains Mono", monospace'; g.fillText(sub, 30, 124); }
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthTest: false, transparent: true }));
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ toneMapped: false, map: tx, depthTest: false, transparent: true }));
   sp.scale.set(4.2, 1.31, 1); sp.renderOrder = 10;
   sp.userData.redraw = (t, s, c) => { const n = labelSprite(t, s, c, cw); sp.material.map.dispose(); sp.material.map = n.material.map; };
   return sp;
@@ -33,7 +33,7 @@ function markerSprite(symbol, bg) {
   g.strokeStyle = '#0b1818'; g.lineWidth = 6; g.stroke();
   g.fillStyle = '#0b1818'; g.font = '700 64px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(symbol, 64, 70);
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthTest: false, transparent: true }));
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ toneMapped: false, map: tx, depthTest: false, transparent: true }));
   sp.scale.set(1.1, 1.1, 1); sp.renderOrder = 11;
   return sp;
 }
@@ -105,7 +105,19 @@ function buildStation(id, M) {
 export function createScene(canvas, { onPick } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  let quality = localStorage.getItem('imsp544.quality') || 'normal';
+  const levels = ['bas','moyen','haut'];
+  let mode = 'auto';
+  try {
+    const old = localStorage.getItem('imsp544.quality');
+    mode = old === 'eco' ? 'bas' : levels.includes(old) ? old : 'auto';
+  } catch {}
+  const cores = navigator.hardwareConcurrency || 4;
+  const initial = navigator.deviceMemory <= 3 || cores <= 4 ? 0 :
+    cores >= 8 && innerWidth >= 1000 ? 2 : 1;
+  let quality, start, frames, streak, fps = 0;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.18;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0e1c1c);
   scene.fog = new THREE.Fog(0x0e1c1c, 45, 90);
@@ -117,7 +129,10 @@ export function createScene(canvas, { onPick } = {}) {
   controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 5; controls.maxDistance = 55;
   controls.screenSpacePanning = false;
 
-  scene.add(new THREE.HemisphereLight(0xcfe8e4, 0x1b2a2a, 1.2));
+  scene.add(new THREE.HemisphereLight(0xcfe8e4, 0x536164, 1.6));
+  const rim = new THREE.DirectionalLight(0xbdeaff, 0.85);
+  rim.position.set(6, 8, -12);
+  scene.add(rim);
   const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-10, 22, 14);
   sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 15, bottom: -15 });
   scene.add(sun);
@@ -167,20 +182,39 @@ export function createScene(canvas, { onPick } = {}) {
   function setWip(list) {
     const ids = Object.keys(POS);
     ids.forEach((id, i) => {
-      const w = stations[id].wip; while (w.children.length) w.remove(w.children[0]);
+      const w = stations[id].wip;
+      const n = list[i];
+      if (w.userData.count === n) return;
+      w.userData.count = n;
+      for (const child of [...w.children]) {
+        w.remove(child);
+        child.geometry.dispose();
+        if (child.isInstancedMesh) child.dispose();
+        else {
+          child.material.dispose();
+          const index = pickables.indexOf(child);
+          if (index >= 0) pickables.splice(index, 1);
+        }
+      }
       if (i >= list.length) return;
-      const n = list[i]; const cols = 4; const show = Math.min(n, 48);
-      for (let k = 0; k < show; k++) {
-        const c = box(0.42, 0.32, 0.42, k % 3 ? M.crate : M.pine);
-        c.position.set((k % cols) * 0.45 - 0.7, 0.16 + Math.floor(k / (cols * 3)) * 0.33, (Math.floor(k / cols) % 3) * 0.45 - 0.45);
-        c.castShadow = true; w.add(c);
+      const show = Math.min(n, 48);
+      for (const material of [M.crate, M.pine]) {
+        const batch = new THREE.InstancedMesh(new THREE.BoxGeometry(.42,.32,.42), material, 48);
+        batch.count = 0;
+        for (let k = 0; k < show; k++) {
+          if ((k % 3 ? M.crate : M.pine) !== material) continue;
+          batch.setMatrixAt(batch.count++, new THREE.Matrix4().makeTranslation(
+            k % 4 * .45 - .7, .16 + Math.floor(k / 12) * .33, Math.floor(k / 4) % 3 * .45 - .45));
+        }
+        batch.castShadow = true;
+        w.add(batch);
       }
       const hit = box(2.2, 2, 1.8, M.hot.clone()); hit.position.set(0, 1, 0); hit.userData = { kind: 'wip', id: 'W' + i, n }; w.add(hit); pickables.push(hit);
     });
   }
 
   function setMarkers(list) {
-    while (markers.children.length) { const c = markers.children[0]; markers.remove(c); const i = pickables.indexOf(c); if (i >= 0) pickables.splice(i, 1); }
+    while (markers.children.length) { const c = markers.children[0]; markers.remove(c); c.material.map.dispose(); c.material.dispose(); const i = pickables.indexOf(c); if (i >= 0) pickables.splice(i, 1); }
     for (const mk of list) {
       const sp = markerSprite(mk.symbol || '!', mk.color || '#ffd23f');
       sp.position.set(mk.x, mk.y ?? 3.2, mk.z ?? 0.5);
@@ -221,24 +255,43 @@ export function createScene(canvas, { onPick } = {}) {
 
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
-    const pr = quality === 'eco' ? 1 : Math.min(window.devicePixelRatio, 1.75);
+    const pr = quality === 'bas' ? 0.85 : quality === 'moyen' ? Math.min(devicePixelRatio, 1.25) : Math.min(2, Math.max(1.25, devicePixelRatio));
     renderer.setPixelRatio(pr); renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
   }
-  function setQuality(q) {
-    quality = q; localStorage.setItem('imsp544.quality', q);
-    renderer.shadowMap.enabled = q !== 'eco'; sun.castShadow = q !== 'eco';
-    scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+  function apply(level) {
+    quality = levels[level];
+    start = performance.now(); frames = streak = 0;
+    renderer.shadowMap.enabled = sun.castShadow = level === 2;
+    rim.visible = level > 0;
+    scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
     resize();
   }
-  setQuality(quality);
+  function setQuality(q) {
+    mode = levels.includes(q) ? q : 'auto';
+    try { localStorage.setItem('imsp544.quality', mode); } catch {}
+    apply(mode === 'auto' ? initial : levels.indexOf(mode));
+  }
+  apply(mode === 'auto' ? initial : levels.indexOf(mode));
+  function sample(now) {
+    frames++;
+    if (now - start < 3000) return;
+    fps = 1000 * frames / (now - start);
+    start = now; frames = 0;
+    if (mode !== 'auto') return;
+    const i = levels.indexOf(quality);
+    const dir = fps < (i === 2 ? 52 : 32) && i > 0 ? -1 :
+      fps > 58 && i < 2 ? 1 : 0;
+    streak = Math.sign(streak) === dir ? streak + dir : dir;
+    if (streak <= -2 || streak >= 5) apply(i + dir);
+  }
   new ResizeObserver(() => { const first = !camera.userData.ready; resize(); if (first && canvas.clientWidth) { camera.userData.ready = true; focus(null); } }).observe(canvas);
 
-  let last = performance.now(), acc = 0, paused = false;
+  let last = performance.now(), paused = false;
   renderer.setAnimationLoop((now) => {
     if (paused) return;
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    if (quality === 'eco') { acc += dt; if (acc < 1 / 30) return; acc = 0; }
+    sample(now);
     if (tween) {
       tween.k = Math.min(1, tween.k + dt * 1.8); const e = 1 - Math.pow(1 - tween.k, 3);
       camera.position.lerpVectors(tween.from.p, tween.to.p, e); controls.target.lerpVectors(tween.from.t, tween.to.t, e);
@@ -249,11 +302,11 @@ export function createScene(canvas, { onPick } = {}) {
     controls.update();
     renderer.render(scene, camera);
   });
-  document.addEventListener('visibilitychange', () => { paused = document.hidden; last = performance.now(); });
+  document.addEventListener('visibilitychange', () => { paused = document.hidden; frames = streak = 0; start = last = performance.now(); });
 
   return {
     focus, highlight, setWip, setMarkers, setStationTag, setQuality, resize,
     setFlow(v) { flowSpeed = v; },
-    get quality() { return quality; },
+    get mode() { return mode; }, get fps() { return fps; }, get quality() { return quality; },
   };
 }
